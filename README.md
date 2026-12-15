@@ -12,6 +12,14 @@
 
 > Použij $cewe-fotoknihy. Z fotek ve složce Výlet navrhni knihu A4 panorama na 38 stran. Vyber z každé série nejlepší výraz. Ukaž mi obálku, jednu klidnou a jednu akční dvojstranu. Před dokončením mi ukaž místa k retuši. Originály zachovej a nic neobjednávej.
 
+## Cestopis a rodinná reportáž
+
+Při rozšíření knihy můžeš zadat třeba toto.
+
+> Zachovej počet stran a velká panoramata. Vyber pár scén, u kterých mi chybí průběh události. Ukaž mi původní i bohatší sazbu vedle sebe. Ponech jen snímky, které vyprávějí něco dalšího.
+
+[Jak se určuje velikost fotek a rytmus kapitoly](cewe-fotoknihy/references/sazba.md#velikost-podle-významu-a-rytmus-reportáže)
+
 ## Co si pohlídat
 
 - **Výběr a ořez.** Skill připraví přehledy a detaily tváří. Výraz a kompozici posuzuje agent vizuálně. Kontrola výřezu vychází z nalezených tváří a ručně označených motivů. U zvířat je třeba označit celou siluetu.
