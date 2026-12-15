@@ -1,6 +1,6 @@
 # Fotoknihy v CEWE pro Codex na Macu
 
-Český skill pomůže vybrat snímky z výletu nebo rodinného alba, připravit tiskové kopie a sestavit editovatelnou fotoknihu. Výchozí návrh vyplňuje stránky fotografiemi až k okrajům. Krátké titulky leží přímo na snímcích.
+Český skill pro Codex na Macu pomáhá s výběrem snímků, přípravou tiskových kopií a sazbou editovatelné fotoknihy. U nové knihy nejprve vyjasní záměr a respektuje zadaná rozhodnutí. Dokáže se také omezit na kontrolu nebo opravu jediné stránky.
 
 **[Stáhnout instalační ZIP](https://github.com/Halacek/cewe-fotoknihy/releases/latest/download/cewe-fotoknihy.zip)** · [Všechna vydání](https://github.com/Halacek/cewe-fotoknihy/releases) · [Jak skill pracuje](cewe-fotoknihy/SKILL.md)
 
@@ -11,6 +11,22 @@
 3. Znovu spusť Codex. Otevři samostatnou pracovní složku a zkus třeba toto zadání.
 
 > Použij $cewe-fotoknihy. Z fotek ve složce Výlet navrhni knihu A4 panorama na 38 stran. Vyber z každé série nejlepší výraz. Ukaž mi obálku, jednu klidnou a jednu akční dvojstranu. Před dokončením mi ukaž místa k retuši. Originály zachovej a nic neobjednávej.
+
+## Co přináší verze 1.3.0
+
+- [Krátká domluva na začátku](cewe-fotoknihy/SKILL.md#domluva-před-návrhem) se řídí námětem a tím, co už víme. U oslavy může být důležité, kdo na fotkách nesmí chybět. U portfolia může mít přednost obrazový rytmus a volný prostor.
+- [Místa, mapa a deník](cewe-fotoknihy/references/cesta.md) se volí samostatně. Na přání lze ověřit počet popisků na stránce, přiřadit fotografie k místům podle času a GPS nebo zpracovat jízdu autem, pěší výlet, plavbu i let. Pro knihu beze slov se tyto kroky přeskočí.
+- [Porovnání verzí](cewe-fotoknihy/references/automatizace.md#porovnání-verzí) odhalí změny fotek, ořezů, kompozice, textu i hřbetu. Může ověřit, že zásah zůstal na domluvených dvojstranách.
+
+Pro výpočet trasy po místních silničních datech je navíc potřeba `pyshp>=3`. Pro porovnání pixelů dvou PDF slouží `pypdfium2`. Oba balíčky jsou volitelné. Instaluj je jen do zvoleného pracovního prostředí podle použité funkce. Mapa je rekonstrukcí pro ilustraci. Uvedené spojnice neprokazují skutečný průjezd každou odbočkou.
+
+## Příklady zadání
+
+> Chci knihu z oslavy sedmdesátin pro tátu. Pomoz mi nejprve vybrat, které momenty a lidi zdůraznit.
+
+> Z alba Léto udělej knihu beze slov. Formát vyber podle fotek.
+
+> Chci knihu z výletu. Na každé straně stačí název místa, u panoramatu společný. Mapu mi ukaž zvlášť, do knihy ji zatím nevkládej.
 
 ## Cestopis a rodinná reportáž
 

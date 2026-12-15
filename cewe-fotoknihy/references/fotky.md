@@ -10,6 +10,8 @@ osxphotos run "$SKILL/scripts/photos.py" scan kandidati --start 2026-06-01 --unt
 swift "$SKILL/scripts/proof.swift" --index kandidati/index.json --overview prehled
 ```
 
+Přesné polohy běžné hledání do indexu neukládá. Pro dohodnutou práci s místy viz [místní index a popisky](cesta.md#datování-a-místo).
+
 Výstupní složky jsou nové. Koncové datum je vyloučené. Používá se místní kalendářní datum položky ve Fotkách včetně případných oprav. U cest a změn data porovnej EXIF a časové pásmo. Dotazy na více měsíců spoj, pokud jsou součástí jednoho hledání. Nedělej jeden start databáze pro každou jednotlivou fotku.
 
 - Rozsah může místo dat určit `--album "Název"` nebo opakovatelný `--name "IMG_0123.HEIC"`. U shodných názvů běžných alb vyber správné podle složky a UUID, které lze zadat místo názvu. Omezit lze ještě pomocí `--person "Jméno ve Fotkách"` nebo `--favorites`. Filtry se kombinují průnikem, více názvů souborů sjednocením. Ověř přiřazení ve Fotkách podle obsahu. Výsledek bez správného jména můžeš hledat ve stejném povoleném období. Nevyvozuj identitu z podobnosti.

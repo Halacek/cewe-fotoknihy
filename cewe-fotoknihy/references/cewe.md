@@ -17,7 +17,7 @@ Názvy vycházejí z české verze 8.1.3 a mohou se lišit. Ve skutečném okně
 - Pozadí přes celou stránku nechej dosáhnout do zóny ořezu podle editoru. U výslovně požadovaných bílých okrajů vol zřetelný a shodný odstup. Neumisťuj důležitou kresbu, text, oči nebo ruce do výrobních linií. U dvojstrany se podívej i na skutečné zobrazení stínu vazby. Neodvozuj přesné rozměry z obchodního označení A4.
 - Vyber jednu fotografii. Zkontroluj Chytré zobrazení kvality, Detaily a Vylepšení obrázku. Při slabém výsledku zkus získat původní soubor nebo zmenši zvětšení či rámeček. PPI po vyříznutí vypočti z viditelných pixelů dělených rozměrem tisku v palcích. Indikátor rozlišení nepotvrzuje výraz ani ostrost na oku. Pomoci může Třetinová mřížka.
 - Zkontroluj volbu Automatická korekce obrazu laboratoří na konkrétní fotografii. U externí korekce ji vypni, u neupravovaného snímku se rozhodni podle obsahu. V panelu Spustit úpravu hledej Upravit… a ověř, že se skutečně otevřel fotoeditor. Upravuj jednotlivé fotografie s porovnáním před a po. Ulož novou verzi v projektu. Při nedostupnosti vhodné funkce využij [lokální korekce](fotografie.md) v rozsahu zadání. Více uvádí [český přehled funkcí CEWE](https://www.cewe.cz/top-pokrocile-funkce-programu-cewe-fotosvet.html).
-- Doplň skutečný titul, případné věnování a hřbet. Ověř, že nezůstaly šablonové texty, prázdné výzvy ani překryté popisky. Dekorace a zpoplatněné efekty zvaž jen podle zadání a ceny.
+- Použij jen domluvené texty. Zkontroluj také prázdná pole šablony na deskách a hřbetu. Ověř, že nezůstaly šablonové texty, prázdné výzvy ani překryté popisky. Dekorace a zpoplatněné efekty zvaž jen podle zadání a ceny.
 
 ## Oprava a předání
 

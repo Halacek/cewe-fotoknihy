@@ -135,6 +135,21 @@ class BookPlan(dict):
         self.spine = spine
 
 
+def make_frame(photo, pick, slot, box):
+    faces = reviewed(photo, pick)
+    subjects = tuple(pick.get("subjects", []))
+    keep = tuple(b for b in pick.get("keep", []) if b not in subjects)
+    crop = cutout(
+        (photo["width"], photo["height"]), box[2:], faces + keep + subjects, slot
+    )
+    abk = pick.get("abk", False)
+    require(
+        type(abk) is bool and not (abk and pick.get("developed")),
+        "Double correction or invalid ABK",
+    )
+    return Frame(photo, box, crop, abk, faces, keep, subjects)
+
+
 def make_spread(key, sheet, slots, photos, picks, seen, quiet):
     result = []
     used = set()
@@ -154,19 +169,7 @@ def make_spread(key, sheet, slots, photos, picks, seen, quiet):
                 "Overlapping frames",
             )
             used.add(side)
-        faces = reviewed(photo, pick)
-        subjects = tuple(pick.get("subjects", []))
-        keep = tuple(b for b in pick.get("keep", []) if b not in subjects)
-        crop = cutout(
-            (photo["width"], photo["height"]), box[2:], faces + keep + subjects, slot
-        )
-        abk = pick.get("abk", False)
-        require(
-            type(abk) is bool and not (abk and pick.get("developed")),
-            "Double correction or invalid ABK",
-        )
-        frame = Frame(photo, box, crop, abk, faces, keep, subjects)
-        result.append(frame)
+        result.append(make_frame(photo, pick, slot, box))
         seen.add(pid)
     if sheet.full_bleed:
         check_bleed_coverage(key, sheet, [frame.box for frame in result])

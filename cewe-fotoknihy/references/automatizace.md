@@ -89,7 +89,7 @@ python3 -B "$SKILL/scripts/book.py" "$SKILL/assets/Panorama38.mcfx"
 python3 -B "$SKILL/scripts/book.py" "$SKILL/assets/Panorama38.mcfx" plan.json --build Navrh.mcfx
 ```
 
-První příkaz vypíše strukturu. Druhý vytváří nový soubor v existující místní složce s podporou pevných odkazů. Do nového kontejneru vkládá celé JPEG včetně telefonních MPO jako upravitelné objekty. Nepřepisuje existující výstup. Původní snímky mohou obsahovat soukromá metadata. Návrh otevři v CEWE, u ALB15 doplň texty a hřbet, zkontroluj skutečné výřezy. Po uložení a novém načtení spusť nad výsledkem kontrolu.
+První příkaz vypíše strukturu. Druhý vytváří nový soubor v existující místní složce s podporou pevných odkazů. Do nového kontejneru vkládá celé JPEG včetně telefonních MPO jako upravitelné objekty. Nepřepisuje existující výstup. Původní snímky mohou obsahovat soukromá metadata. Návrh otevři v CEWE, u ALB15 doplň případné domluvené texty a hřbet, zkontroluj skutečné výřezy. Po uložení a novém načtení spusť nad výsledkem kontrolu.
 
 ```sh
 python3 -B "$SKILL/scripts/book.py" Navrh.mcfx plan.json --saved
@@ -98,3 +98,16 @@ python3 -B "$SKILL/scripts/book.py" Navrh.mcfx plan.json --saved
 Ověřují se vložené bajty podle SHA-256, pozice, výřez, stav laboratorní korekce a uložené skóre rozlišení. `--saved` používá jako přísný cíl skóre 1, jiná hodnota vyžaduje posouzení. Chybějící skóre může znamenat, že CEWE ještě projekt neuložilo. Ruční posun fotografie vyžaduje ověření záměru a aktualizaci plánu. Volná kompozice, text, viditelnost tváří a skutečná výroba vyžadují samostatnou vizuální kontrolu.
 
 Zjištěná zvláštnost tohoto souboru je společné uložení obou stran na prvním prvku dvojstrany, včetně první strany u předsádky. Nespoléhej na číslo prvku XML. Při zkoušce CEWE snímky na nesprávných prvcích po uložení odstranilo. Při odlišné struktuře se vrať do editoru.
+
+## Porovnání verzí
+
+U dílčí změny si předem urči, co se má změnit. Uchovej původní plán, fotografie, kontrolní seznamy i projekt. Ověř každé `.mcfx` proti příslušnému plánu příkazem `book.py`. Pro stejně rozsáhlé návrhy porovnej i skutečně použité zdroje a dvojstrany. Příklad očekává změnu na první straně a na dvojstraně 4–5.
+
+```sh
+python3 -B "$SKILL/scripts/compare.py" pred/plan.json po/plan.json --expect 1 4 --pdf pred/maketa.pdf po/maketa.pdf
+```
+
+- Bez `--pdf` stačí oba plány, jejich `proofs` a dostupné zdrojové soubory. Kontrola ověří jejich otisky a porovná pořadí fotek, rámečky, vypočtený výřez, laboratorní korekci, text a hřbet. Změny interních poznámek se do sazby nepočítají.
+- `--pdf` navíc vyžaduje volitelný balíček `pypdfium2`. Použij dvě čisté makety z `render.py` pro stejnou šablonu a stejné prostředí. Kontrolují se rozměry a pixely každého listu při 144 dpi, včetně desek. Přehledy po šesti dvojstranách sem nepatří.
+- `--expect` vyžaduje přesnou množinu změněných klíčů z obou kontrol dohromady. Prázdný seznam vyžaduje shodu. Bez volby dostaneš přehled. Změny na hřbetu patří pod `cover`. Návrat 1 znamená odchylku, 2 neporovnatelné či neověřitelné vstupy. Při změně počtu stran proveď novou kontrolu celé knihy.
+- Zkontroluj i důvody změn uvnitř očekávané dvojstrany, sousední stránky a výsledek v CEWE. Nečekaný rozdíl vysvětli nebo oprav dřív, než označíš verzi za hotovou.

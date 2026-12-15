@@ -40,6 +40,12 @@ p = SimpleNamespace(
 )
 row = photos.describe(p)
 assert row["burst_id"] == "series-a"
+assert "latitude" not in row and "longitude" not in row
+p.location = (0.25, -0.75)
+located = photos.describe(p, locations=True)
+assert (located["latitude"], located["longitude"]) == p.location
+p.location = None
+assert photos.describe(p, locations=True)["latitude"] is None
 p.burst_key_photo = None
 assert photos.describe(p)["burst_id"] == uid
 p.burst = False

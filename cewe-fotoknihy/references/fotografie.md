@@ -35,7 +35,7 @@ V `tones` jsou orientační percentily jasu 0–255 ze zmenšeného sRGB obrazu,
 
 ### Vzhled série
 
-Při práci podle fotografických referencí vyhledej stejné místo a pokud možno podobnou denní dobu. Porovnej směr světla, rozhraní prostředí, kresbu stínů a vzájemný poměr barev. Zachovej skutečné podmínky v uživatelově záběru. Například v Deadvlei vycházej z rozdílu mezi světlým jílem, tmavými kmeny a červenou dunou. Modrý ranní stín nevytvářej uměle v poledním světle. U dun při oceánu posuzuj zvlášť zlatý písek, mořský opar a příboj. Snímky z internetu slouží jako vodítko. Do knihy vkládej uživatelovy záběry.
+Při práci podle fotografických referencí vyhledej stejné místo a pokud možno podobnou denní dobu. Porovnej směr světla, rozhraní prostředí, kresbu stínů a vzájemný poměr barev. Zachovej skutečné podmínky v uživatelově záběru. Například u oslavy při svíčkách zachovej teplou atmosféru a hlídej kresbu v tvářích i ve světlé polevě. V poušti vycházej z rozdílu mezi světlým jílem, tmavými kmeny a červenou dunou. Modrý ranní stín nevytvářej uměle v poledním světle. U dun při oceánu posuzuj zvlášť zlatý písek, mořský opar a příboj. Snímky z internetu slouží jako vodítko. Do knihy vkládej uživatelovy záběry.
 
 ### Místní nedestruktivní zpracování na vyžádání
 

@@ -73,8 +73,8 @@ def burst_id(p):
     return min([p.uuid, *(member.uuid for member in p.burst_photos)])
 
 
-def describe(p):
-    return dict(
+def describe(p, *, locations=False):
+    row = dict(
         uuid=p.uuid,
         name=p.original_filename,
         date=p.date.isoformat(),
@@ -89,6 +89,11 @@ def describe(p):
         local=bool(p.path),
         edited_local=bool(p.path_edited) if p.hasadjustments else False,
     )
+
+    if locations:
+        lat, lon = p.location or (None, None)
+        row.update(latitude=lat, longitude=lon)
+    return row
 
 
 def copy_preview(p, folder):
@@ -124,7 +129,7 @@ def scan(args):
     db = osxphotos.PhotosDB()
     rows = []
     for p in sorted(matching(db, args), key=lambda p: (p.date, p.uuid)):
-        item = describe(p)
+        item = describe(p, locations=args.locations)
         if args.previews:
             try:
                 item["preview"] = copy_preview(p, args.out)
@@ -231,6 +236,11 @@ def main():
     search.add_argument("--name", action="append", default=[])
     search.add_argument("--favorites", action="store_true")
     search.add_argument("--previews", action="store_true")
+    search.add_argument(
+        "--locations",
+        action="store_true",
+        help="Include private GPS coordinates in the local index",
+    )
     search.set_defaults(run=scan)
     pull = modes.add_parser("export")
     pull.add_argument("index", type=Path)
