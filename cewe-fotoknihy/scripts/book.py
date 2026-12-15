@@ -11,6 +11,7 @@ from pathlib import Path
 from album import blob, describe, document, opened, sheets_for, write_book
 from geometry import rect, require
 from layout import plan_for
+from preflight import inspect_plan
 from lettering import verify_lettering
 
 
@@ -90,9 +91,10 @@ def main():
     parser.add_argument("plan", type=Path, nargs="?")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--build", metavar="NEW.mcfx", type=Path)
+    group.add_argument("--preflight", action="store_true")
     group.add_argument("--saved", action="store_true")
     args = parser.parse_args()
-    if not args.plan and (args.saved or args.build):
+    if not args.plan and (args.saved or args.build or args.preflight):
         parser.error("Provide a plan")
     with opened(args.project) as db:
         root = document(db)
@@ -100,6 +102,10 @@ def main():
             return describe(root)
         sheets = sheets_for(root)
         plan = plan_for(args.plan, sheets)
+        if args.build or args.preflight:
+            inspect_plan(plan, sheets, args.preflight)
+        if args.preflight:
+            return
         if args.build:
             build(db, plan, args.build)
         else:

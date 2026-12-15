@@ -20,16 +20,16 @@ sys.path.insert(0, str(skill / "scripts"))
 from album import document, opened, sheets_for  # noqa: E402
 
 photo = work / "synthetic.jpg"
-Image.new("RGB", (2400, 1600), (164, 128, 90)).save(photo, quality=90)
+Image.new("RGB", (4200, 2800), (164, 128, 90)).save(photo, quality=90)
 sha = hashlib.sha256(photo.read_bytes()).hexdigest()
 pid = sha[:12]
 (work / "proofs.json").write_text(
-    json.dumps([dict(file=str(photo), sha256=sha, width=2400, height=1600, faces=[])])
+    json.dumps([dict(file=str(photo), sha256=sha, width=4200, height=2800, faces=[])])
 )
 
 
 def slot(box, across=False):
-    return dict(id=pid, box=box, across=across, repeat=True)
+    return dict(id=pid, box=box, across=across, role="story", repeat=True)
 
 
 def command(template, plan, *args, error=None):
@@ -49,6 +49,7 @@ def command(template, plan, *args, error=None):
         assert result.returncode and error in result.stderr, result.stderr
     else:
         assert result.returncode == 0, result.stderr
+    return result
 
 
 def valid_case(template, plan, label):
@@ -75,10 +76,18 @@ spreads.update(
 plan = dict(
     proofs=["proofs.json"],
     spreads=spreads,
-    picks={pid: {"eyes": "none", "developed": True}},
+    picks={
+        pid: {
+            "eyes": "none",
+            "visible_faces": 0,
+            "note": "open landscape",
+            "subjects": [],
+            "developed": True,
+        }
+    },
     text={
-        "cover": [[[310, 130, 215, 15], "Georgia", 24, "ffffff", "A  &  B"]],
-        "1": [[[290, 150, 210, 15], "Arial", 15, "ffffff", "Černý kůň"]],
+        "cover": [[[310, 130, 215, 15], "Georgia", 24, "000000", "A  &  B"]],
+        "1": [[[290, 150, 210, 15], "Arial", 15, "000000", "Černý kůň"]],
     },
     spine=["Arial", 12, "FFFFFF", "EDICE  /  2026"],
 )
@@ -120,7 +129,7 @@ for area, reason in [
     bad = copy.deepcopy(plan)
     bad["picks"][pid]["subjects"] = [area]
     bad["spreads"]["cover"][0]["pad"] = 0
-    command(pano, bad, error=reason)
+    command(pano, bad, "--preflight", error=reason)
 
 with sqlite3.connect(target) as db:
     doc = document(db)
@@ -134,7 +143,56 @@ large["spreads"]["cover"][0]["box"][2] = 589.5
 large["spreads"]["82"] = large["spreads"].pop("38")
 for i in range(38, 82, 2):
     large["spreads"][str(i)] = [slot([-3, -3, 546, 211], True)]
-valid_case(skill / "assets/Panorama82.mcfx", large, "large")
+# Two side-by-side scenes per page, plus cover and ends.
+for i in range(2, 82, 2):
+    large["spreads"][str(i)] = [
+        slot([x, -3, 136.5, 211]) for x in (-3, 133.5, 270, 406.5)
+    ]
+    if i <= 60:
+        large["text"][str(i)] = [
+            [[x, 22, 104, 12], "Arial", 14, "000000", "Léto"] for x in (15, 290)
+        ]
+dense = valid_case(skill / "assets/Panorama82.mcfx", large, "large")
+command(dense, large, "--saved", error="Inspect resolution")
+with sqlite3.connect(dense) as db:
+    doc = document(db)
+    for img in doc.findall("page/area/image"):
+        ET.SubElement(img, "quality", resolution="1")
+    db.execute("UPDATE Files SET Data=? WHERE Filename='data.mcf'", (ET.tostring(doc),))
+command(dense, large, "--saved")
+
+
+def proof(boxes, width=4200):
+    (work / "proofs.json").write_text(
+        json.dumps(
+            [dict(file=str(photo), sha256=sha, width=width, height=2800, faces=boxes)]
+        )
+    )
+
+
+proof([], 1600)
+failure = command(pano, plan, "--build", work / "blocked.mcfx", error="below 150")
+assert "Spread 4," in failure.stderr and "Spread 36," in failure.stderr
+assert not (work / "blocked.mcfx").exists()
+people = copy.deepcopy(plan)
+pick = people["picks"][pid]
+pick.update(eyes="open", visible_faces=1)
+proof([[0.47, 0.4, 0.06, 0.1]])
+command(pano, people, "--preflight", error="crosses binding")
+proof([[0.36, 0.4, 0.02, 0.06]])
+command(pano, people, "--preflight")
+proof([[0.36, 0.4, 0.02, 0.06]] * 5)
+pick.update(visible_faces=5)
+command(pano, people, "--preflight", error="one decision per protected face")
+pick.update(face_reviews=["open"] * 4 + ["rejected"])
+command(pano, people, "--preflight", error="one decision per protected face")
+pick.update(ignore=[5], visible_faces=4, face_reviews=["open"] * 4)
+command(pano, people, "--preflight")
+pick.update(ignore=[], visible_faces=1, face_reviews=[])
+proof([[0.36, 0.22, 0.02, 0.06]])
+people["spreads"]["cover"][0].update(pad=0)
+command(pano, people, "--preflight", error="too close to trim")
+proof([])
 
 legacy = skill / "assets/A4-26.mcfx"
 with opened(legacy) as d:

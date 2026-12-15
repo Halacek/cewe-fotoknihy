@@ -43,6 +43,7 @@ def side_of(key, size, box, full_bleed=False):
     width, height = size
     x, y, w, h = box
     outer, inner = (150, 200) if key == "cover" else (80, 120 if full_bleed else 140)
+    inner = max(inner, spine_half(key, width) + 150) if key == "cover" else inner
     require(
         w > 0
         and h > 0
@@ -94,3 +95,16 @@ def check_bleed_coverage(key, sheet, boxes):
             require(x == edge, "Gap or overlap between full-bleed frames")
             edge = r
         require(edge == right, "Spread is not fully covered to the bleed")
+
+
+def spine_half(key, width):
+    """Distance from centre line to the edge of the ALB41 spine."""
+    return (width - 5500) / 2 if key == "cover" and width >= 5500 else 0
+
+
+def project_box(frame, region):
+    x, y, _, _ = frame.box
+    dx, dy, scale = frame.crop
+    u, v, w, h = region
+    pw, ph = (frame.photo[k] * scale for k in ("width", "height"))
+    return x + dx + u * pw, y + dy + v * ph, w * pw, h * ph

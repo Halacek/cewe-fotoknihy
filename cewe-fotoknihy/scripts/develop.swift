@@ -11,7 +11,9 @@ struct Problem: LocalizedError {
 
 struct Curve {
     let black, white, lift, vibrance, amber, blue, neutral, warmth: Double
+    let softRoll: Bool
     init(_ p: [String: Double]) {
+        softRoll = p["softRoll"] == 1
         black = (p["blackPoint"] ?? 0)/255
         white = (p["whitePoint"] ?? 255)/255
         lift = p["lift"] ?? 0
@@ -22,6 +24,7 @@ struct Curve {
         warmth = p["warmth"] ?? 0
     }
     func roll(_ v: Double) -> Double {
+        guard softRoll else { return min(1, max(0, v)) }
         if v > 0.9 { return 1 - 0.1 * exp((0.9-v)*10) }
         if v < 0.08 { return 0.08 * exp((v-0.08)*12.5) }
         return v
@@ -53,18 +56,20 @@ struct Recipe {
             "saturation": 0...1.4, "sharpness": 0...1,
             "blackPoint": -10...90, "whitePoint": 145...275, "lift": -0.5...1.5,
             "vibrance": -0.5...1, "amber": -1...1, "blue": -0.4...1,
-            "neutral": 0...1, "warmth": -0.4...0.4
+            "neutral": 0...1, "warmth": -0.4...0.4, "softRoll": 0...1
         ]
         for (key, value) in map where limits[key]?.contains(value) != true {
             throw Problem("Unknown or out-of-range control: \(key) = \(value)")
         }
-        guard !map.isEmpty else { throw Problem("Provide a specific adjustment") }
+        if let roll = map["softRoll"], roll != 0 && roll != 1 {
+            throw Problem("softRoll must be 0 or 1")
+        }
         settings = map
     }
 
-    // The cube works in sRGB, with a soft shoulder for strong colours.
+    // The cube works in sRGB; the legacy soft shoulder is explicitly opt-in.
     func grade(_ image: CIImage) -> CIImage {
-        let keys = ["blackPoint", "whitePoint", "lift", "vibrance", "amber", "blue", "neutral", "warmth"]
+        let keys = ["blackPoint", "whitePoint", "lift", "vibrance", "amber", "blue", "neutral", "warmth", "softRoll"]
         guard keys.contains(where: { settings[$0] != nil }) else { return image }
         let n = 48
         let step = 1.0 / Double(n-1)
@@ -155,6 +160,9 @@ func run(_ args: [String]) throws {
     try data.write(to: temp, options: .withoutOverwriting)
     defer { try? FileManager.default.removeItem(at: temp) }
     try FileManager.default.linkItem(at: temp, to: target)
+    let properties = CGImageSourceCopyPropertiesAtIndex(file, 0, nil) as? [CFString: Any]
+    let profile = properties?[kCGImagePropertyProfileName] as? String ?? "unspecified"
+    print("Source ICC: \(profile); output: sRGB; softRoll: \(recipe.settings["softRoll"] ?? 0)")
     print("\(target.lastPathComponent)  \(Int(photo.extent.width)) x \(Int(photo.extent.height))  sRGB")
 }
 

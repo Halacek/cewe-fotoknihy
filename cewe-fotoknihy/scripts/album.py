@@ -147,14 +147,22 @@ def prepare(db, root, cover):
     )
 
 
-def add_photo(db, page, frame, index):
+def photo_name(frame):
     pid = frame.photo["sha256"][:12]
-    name = f"book-{pid}.jpg"
+    return f"book-{pid}.jpg"
+
+
+def embed(db, frame):
+    name = photo_name(frame)
     if not db.execute("SELECT 1 FROM Files WHERE Filename=?", (name,)).fetchone():
         db.execute(
             "INSERT INTO Files(Filename,Data,LastModified) VALUES(?,?,?)",
             (name, frame.read(), int(time.time() * 1000)),
         )
+
+
+def add_photo(page, frame, index):
+    name = photo_name(frame)
     area = ET.SubElement(page, "area", areatype="imagearea")
     x, y, w, h = frame.box
     ET.SubElement(
@@ -182,12 +190,16 @@ def write_book(db, root, sheets, plan):
     prepare(db, root, sheets["cover"])
     for key, frames in plan.items():
         for i, frame in enumerate(frames):
-            add_photo(db, sheets[key].page, frame, i)
+            add_photo(sheets[key].page, frame, i)
     if sheets["cover"].full_bleed:
         add_lettering(sheets, plan)
     xml = ET.tostring(root, encoding="UTF-8", xml_declaration=True) + b"\n\0"
     capacity = len(blob(db, "data.mcf"))
     require(len(xml) <= capacity, "Project exceeds template capacity")
+    print(f"XML {len(xml)} / {capacity} bytes")
+    for frames in plan.values():
+        for frame in frames:
+            embed(db, frame)
     db.execute(
         "UPDATE Files SET Data=? WHERE Filename IN ('data.mcf','data.mcf~')",
         (xml.ljust(capacity, b"\xfb"),),

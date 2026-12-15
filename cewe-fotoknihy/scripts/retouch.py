@@ -139,19 +139,104 @@ def strongest(candidates, limit, spacing):
     return selected
 
 
-def detect(image, limit):
-    gray = image.convert("L")
+def detect(image, limit, placement=None):
+    # Replicated border supplies context without inventing reflected objects.
+    padding = 64
+    gray = Image.fromarray(np.pad(np.asarray(image.convert("L")), padding, mode="edge"))
     luma = blurred(gray, 0.85)
     sharp = luma - blurred(gray, 8)
-    light = strongest(sharp_candidates(luma, sharp, light=True), limit, 49)
-    dark = strongest(sharp_candidates(luma, -sharp, light=False), limit, 49)
     diffuse = blurred(gray, 32) - blurred(gray, 6)
-    soft = strongest(diffuse_candidates(luma, diffuse, sharp), limit, 75)
-    return [
-        ("Světlé kompaktní detaily", light),
-        ("Tmavé kompaktní detaily", dark),
-        ("Rozptýlené tmavé skvrny", soft),
+    sources = [
+        ("Světlé kompaktní detaily", sharp_candidates(luma, sharp, True), 49),
+        ("Tmavé kompaktní detaily", sharp_candidates(luma, -sharp, False), 49),
+        ("Rozptýlené tmavé skvrny", diffuse_candidates(luma, diffuse, sharp), 75),
     ]
+    groups = []
+    edges = []
+    for label, source, spacing in sources:
+        candidates = [
+            Candidate(c.x - padding, c.y - padding, c.score, c.radius)
+            for c in source
+            if padding <= c.x < image.width + padding
+            and padding <= c.y < image.height + padding
+        ]
+        if placement:
+            candidates = [c for c in candidates if placement.visible(c)]
+        boundary = placement.bounds if placement else (0, 0, image.width, image.height)
+        for c in candidates:
+            if min(
+                c.x - boundary[0],
+                c.y - boundary[1],
+                boundary[2] - c.x,
+                boundary[3] - c.y,
+            ) <= max(56, c.radius):
+                edges.append(c)
+        ranked = prioritize(candidates, placement)
+        groups.append((label, strongest(ranked, limit, spacing)))
+    groups.append(
+        (
+            "Samostatná kontrola krajů",
+            strongest(prioritize(edges, placement), limit, 49),
+        )
+    )
+    return groups
+
+
+@dataclass(frozen=True)
+class Placement:
+    label: str
+    bounds: tuple
+    mm_per_pixel: float
+
+    def visible(self, candidate):
+        x0, y0, x1, y1 = self.bounds
+        r = candidate.radius
+        return (
+            candidate.x + r > x0
+            and candidate.x - r < x1
+            and candidate.y + r > y0
+            and candidate.y - r < y1
+        )
+
+
+def prioritize(candidates, placement):
+    if placement is None:
+        return candidates
+    return [
+        Candidate(
+            c.x, c.y, c.score * min(1, 2 * c.radius * placement.mm_per_pixel), c.radius
+        )
+        for c in candidates
+    ]
+
+
+def placement_for(label, frame, sheet):
+    x, y, w, h = frame.box
+    dx, dy, scale = frame.crop
+    sw, sh = sheet.size
+    bounds = (
+        (max(x, 0) - x - dx) / scale,
+        (max(y, 0) - y - dy) / scale,
+        (min(x + w, sw) - x - dx) / scale,
+        (min(y + h, sh) - y - dy) / scale,
+    )
+    return Placement(label, bounds, scale / 10)
+
+
+def planned_images(project, path):
+    from album import opened, document, sheets_for
+    from layout import plan_for
+
+    with opened(project) as db:
+        sheets = sheets_for(document(db))
+    plan = plan_for(path, sheets)
+    for key, frames in plan.items():
+        for number, frame in enumerate(frames, 1):
+            frame.read()  # Validate approved bytes and orientation before analysis.
+            yield (
+                Path(frame.photo["file"]),
+                placement_for(f"{key} / {number}", frame, sheets[key]),
+            )
 
 
 def mark(draw, x, y, radius):
@@ -165,7 +250,7 @@ def save_png(image, path):
     image.save(path, icc_profile=profile)
 
 
-def write_crop(image, output, stem, candidate, number):
+def write_crop(image, output, stem, candidate, number, placement=None):
     half = 92
     left = max(0, candidate.x - half)
     top = max(0, candidate.y - half)
@@ -181,6 +266,8 @@ def write_crop(image, output, stem, candidate, number):
     filename = f"{stem}-{number:02}.png"
     save_png(crop, output / filename)
     caption = f"{number}. x {candidate.x}, y {candidate.y}"
+    if placement:
+        caption += f" · kontrolní okolí Ø {2 * candidate.radius * placement.mm_per_pixel:.2f} mm"
     return (
         f'<figure id="{stem}-{number}"><img class="detail" src="{filename}" '
         f'width="{crop.width}" height="{crop.height}" alt="Výřez {caption}">'
@@ -188,11 +275,14 @@ def write_crop(image, output, stem, candidate, number):
     )
 
 
-def write_overview(image, output, stem, candidates):
+def write_overview(image, output, stem, candidates, placement=None):
     overview = image.copy()
     overview.thumbnail((980, 650), Image.Resampling.LANCZOS)
     sx, sy = overview.width / image.width, overview.height / image.height
     draw = ImageDraw.Draw(overview)
+    if placement:
+        x0, y0, x1, y1 = placement.bounds
+        draw.rectangle((x0 * sx, y0 * sy, x1 * sx, y1 * sy), outline="#00d8ff", width=2)
     for number, candidate in enumerate(candidates, 1):
         x, y = round(candidate.x * sx), round(candidate.y * sy)
         mark(draw, x, y, 6)
@@ -212,14 +302,17 @@ def write_overview(image, output, stem, candidates):
     )
 
 
-def image_section(path, output, index, limit):
+def image_section(path, output, index, limit, placement=None):
     image = open_jpeg(path)
-    groups = detect(image, limit)
+    groups = detect(image, limit, placement)
     stem = f"snimek-{index:03}"
     candidates = [candidate for _, group in groups for candidate in group]
-    overview = write_overview(image, output, stem, candidates)
+    overview = write_overview(image, output, stem, candidates, placement)
     sections = [
-        f"<article><h2>{escape(path.name)}</h2>",
+        f"<article><h2>{escape(path.name)} {escape(placement.label) if placement else ''}</h2>",
+        f"<p>Výřez zdroje (px): {placement.bounds}; měřítko {placement.mm_per_pixel:.4f} mm/px</p>"
+        if placement
+        else "",
         f"<p>{image.width} × {image.height} px · {len(candidates)} kandidátů</p>",
         overview,
     ]
@@ -228,7 +321,9 @@ def image_section(path, output, index, limit):
         if group:
             sections.append(f'<h3>{label}</h3><div class="details">')
             for candidate in group:
-                sections.append(write_crop(image, output, stem, candidate, number))
+                sections.append(
+                    write_crop(image, output, stem, candidate, number, placement)
+                )
                 number += 1
             sections.append("</div>")
     return "\n".join([*sections, "</article>"])
@@ -265,15 +360,28 @@ def main():
     parser.add_argument(
         "--limit", type=int, default=12, help="počet výřezů v každé skupině na snímek"
     )
-    parser.add_argument("jpeg", nargs="+", type=Path)
+    parser.add_argument("--plan", type=Path, help="schválený plán knihy")
+    parser.add_argument("--project", type=Path, help="šablona CEWE pro geometrii plánu")
+    parser.add_argument("jpeg", nargs="*", type=Path)
     args = parser.parse_args()
     if args.limit < 1:
         parser.error("--limit musí být kladné celé číslo")
+    if (
+        bool(args.plan) != bool(args.project)
+        or (args.plan and args.jpeg)
+        or not (args.plan or args.jpeg)
+    ):
+        parser.error("zadejte JPEGy nebo dvojici --plan a --project")
     try:
+        inputs = (
+            list(planned_images(args.project, args.plan))
+            if args.plan
+            else [(p, None) for p in args.jpeg]
+        )
         args.out.mkdir()
         sections = []
-        for index, path in enumerate(args.jpeg, 1):
-            sections.append(image_section(path, args.out, index, args.limit))
+        for index, (path, placement) in enumerate(inputs, 1):
+            sections.append(image_section(path, args.out, index, args.limit, placement))
         write_report(args.out, "\n".join(sections))
     except (OSError, ValueError) as error:
         parser.exit(1, f"retouch: {error}\n")

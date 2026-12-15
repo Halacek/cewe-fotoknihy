@@ -64,6 +64,15 @@ def matching(db, args):
         yield p
 
 
+def burst_id(p):
+    if not p.burst:
+        return None
+    lead = p.burst_key_photo
+    if lead:
+        return lead.uuid
+    return min([p.uuid, *(member.uuid for member in p.burst_photos)])
+
+
 def describe(p):
     return dict(
         uuid=p.uuid,
@@ -73,6 +82,7 @@ def describe(p):
         favorite=bool(p.favorite),
         live=bool(p.live_photo),
         burst=bool(p.burst),
+        burst_id=burst_id(p),
         screenshot=bool(p.screenshot),
         current_size=[p.width, p.height],
         original_size=[p.original_width, p.original_height],
@@ -187,7 +197,10 @@ def export(args):
     }
     rows = []
     for uid, entry in wanted.items():
-        row = {"uuid": uid}
+        row = {
+            "uuid": uid,
+            **{k: entry.get(k) for k in ("name", "date", "burst", "burst_id")},
+        }
         try:
             p = photos.get(uid)
             if (

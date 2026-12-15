@@ -43,11 +43,13 @@ def reviewed(photo, pick):
             str(pick.get("note") or "").strip(), "Record the visual check and exception"
         )
     protected = [b for i, b in enumerate(faces, 1) if i not in skipped]
+    protected.extend(pick.get("manual_faces", []))
     require(not protected or decision != "none", "Detected faces still require review")
+    faces = tuple(protected)
     protected.extend(pick.get("keep", []))
     protected.extend(pick.get("subjects", []))
     require(protected or decision == "none", "Mark undetected subject in keep")
-    return protected
+    return faces
 
 
 def axis_offset(size, frame, intervals, focus, padding):
@@ -95,6 +97,13 @@ class Frame:
     box: tuple
     crop: tuple
     correction: bool
+    faces: tuple = ()
+    keep: tuple = ()
+    subjects: tuple = ()
+
+    @property
+    def protected(self):
+        return self.faces + self.keep + self.subjects
 
     def read(self):
         data = Path(self.photo["file"]).read_bytes()
@@ -118,34 +127,9 @@ class Frame:
         return data
 
 
-def check_subject(frame, subject, size, key):
-    """Check the protected silhouette in visible coordinates after trim."""
-    x, y, w, h = frame.box
-    dx, dy, scale = frame.crop
-    sx, sy, sw, sh = subject
-    full_w, full_h = (frame.photo[k] * scale for k in ("width", "height"))
-    left, top = x + dx + sx * full_w, y + dy + sy * full_h
-    right, bottom = left + sw * full_w, top + sh * full_h
-    width, height = size
-    margin = 50
-    require(
-        max(x, 0) + margin <= left
-        and right <= min(x + w, width) - margin
-        and max(0, y) + margin <= top
-        and bottom <= min(y + h, height) - margin,
-        "Protected subject too close to trim or adjoining frame",
-    )
-    half_gap = (
-        (width - 5500) / 2 + margin if key == "cover" and width >= 5500 else margin
-    )
-    require(
-        right <= width / 2 - half_gap or left >= width / 2 + half_gap,
-        "Protected subject crosses binding or spine",
-    )
-
-
 class BookPlan(dict):
-    def __init__(self, text, spine):
+    def __init__(self, text, spine, source):
+        self.source = source
         super().__init__()
         self.text = text
         self.spine = spine
@@ -170,16 +154,18 @@ def make_spread(key, sheet, slots, photos, picks, seen, quiet):
                 "Overlapping frames",
             )
             used.add(side)
-        keep = reviewed(photo, pick)
-        crop = cutout((photo["width"], photo["height"]), box[2:], keep, slot)
+        faces = reviewed(photo, pick)
+        subjects = tuple(pick.get("subjects", []))
+        keep = tuple(b for b in pick.get("keep", []) if b not in subjects)
+        crop = cutout(
+            (photo["width"], photo["height"]), box[2:], faces + keep + subjects, slot
+        )
         abk = pick.get("abk", False)
         require(
             type(abk) is bool and not (abk and pick.get("developed")),
             "Double correction or invalid ABK",
         )
-        frame = Frame(photo, box, crop, abk)
-        for subject in pick.get("subjects", []):
-            check_subject(frame, subject, sheet.size, key)
+        frame = Frame(photo, box, crop, abk, faces, keep, subjects)
         result.append(frame)
         seen.add(pid)
     if sheet.full_bleed:
@@ -203,8 +189,9 @@ def plan_for(path, sheets):
     text, spine = (
         letter_plan(plan, sheets) if sheets["cover"].full_bleed else ({}, None)
     )
-    result = BookPlan(text, spine)
+    result = BookPlan(text, spine, plan)
     seen = set()
+    errors = []
     for key, sheet in sheets.items():
         try:
             result[key] = make_spread(
@@ -217,5 +204,6 @@ def plan_for(path, sheets):
                 plan.get("quiet", {}),
             )
         except (ValueError, KeyError, TypeError) as exc:
-            raise ValueError(f"Spread {key}: {exc}") from exc
+            errors.append(f"Spread {key}: {exc}")
+    require(not errors, "\n".join(errors))
     return result

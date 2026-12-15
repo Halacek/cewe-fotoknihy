@@ -1,4 +1,4 @@
-// Usage: swift proof.swift [--overview] NEW_DIR FILE ...
+// Usage: swift proof.swift [--overview] [--faces-1to1] [--tiles] [--chronological] [--index INDEX.json] NEW_DIR [FILE ...]
 import AppKit
 import CoreML
 import CoreText
@@ -14,8 +14,13 @@ struct Photo: Encodable {
     var width: Int?
     var height: Int?
     var captured: String?
+    var uuid: String?
+    var burstID: String?
+    var photosDate: String?
     var offset: String?
     var camera: String?
+    var sourceProfile: String?
+    var faceFiles: [String] = []
     var tones: [String: Double]?
     var faces: [[Double]] = []
     var warnings: [String] = []
@@ -113,6 +118,35 @@ func faceBoxes(_ image: CGImage) throws -> [CGRect] {
     }
 }
 
+// Supplement whole-image detections. Prefer those boxes over partial tile detections.
+func tiledFaces(_ image: CGImage, existing: [CGRect]) throws -> [CGRect] {
+    let w = CGFloat(image.width), h = CGFloat(image.height)
+    let side = 1600
+    var found = existing
+    for top in stride(from: 0, to: image.height, by: 1280) {
+        for left in stride(from: 0, to: image.width, by: 1280) {
+            let tile = CGRect(x: left, y: top, width: min(side, image.width-left),
+                              height: min(side, image.height-top))
+            if min(tile.width, tile.height) <= 320 { continue }
+            guard let part = image.cropping(to: tile) else { throw ProofError.details }
+            for box in try faceBoxes(part) {
+                let full = CGRect(x: (tile.minX + box.minX*tile.width)/w,
+                                  y: (tile.minY + box.minY*tile.height)/h,
+                                  width: box.width*tile.width/w, height: box.height*tile.height/h)
+                if found.contains(where: { sameDetection($0, full) }) { continue }
+                found.append(full)
+            }
+        }
+    }
+    return found.sorted { $0.minX == $1.minX ? $0.minY < $1.minY : $0.minX < $1.minX }
+}
+
+func sameDetection(_ a: CGRect, _ b: CGRect) -> Bool {
+    let overlap = a.intersection(b)
+    return !overlap.isEmpty && overlap.width * overlap.height >
+        0.5 * min(a.width*a.height, b.width*b.height)
+}
+
 func faceCrop(_ face: CGRect, from image: CGImage) -> CGImage? {
     let box = CGRect(x: face.minX * CGFloat(image.width), y: face.minY * CGFloat(image.height),
                      width: face.width * CGFloat(image.width), height: face.height * CGFloat(image.height))
@@ -150,7 +184,7 @@ final class Sheets {
             throw ProofError.sheet
         }
         context.setFillColor(gray: 0.11, alpha: 1)
-        context.fill(CGRect(x: 0, y: 0, width: 2 * cellWidth, height: rows * cellHeight))
+        context.fill(CGRect(x: 0, y: 0, width: columns * cellWidth, height: rows * cellHeight))
         context.interpolationQuality = .high
         return context
     }
@@ -201,9 +235,12 @@ final class Sheets {
     }
 }
 
-func writeProof(_ file: String, number: Int, frames: Sheets, details: Sheets, quick: Bool) throws -> Photo {
+func writeProof(_ file: String, number: Int, frames: Sheets, details: Sheets, quick: Bool, tiled: Bool, faceDirectory: URL?, metadata: IndexedPhoto? = nil) throws -> Photo {
     let url = URL(fileURLWithPath: file)
     var photo = Photo(file: url.standardizedFileURL.path, previewOnly: quick || url.lastPathComponent.hasPrefix("PREVIEW-"))
+    photo.uuid = metadata?.uuid
+    photo.burstID = metadata?.burst_id
+    photo.photosDate = metadata?.date
     do { photo.sha256 = try digest(url) }
     catch {
         photo.error = error.localizedDescription
@@ -225,53 +262,159 @@ func writeProof(_ file: String, number: Int, frames: Sheets, details: Sheets, qu
     photo.offset = exif?[kCGImagePropertyExifOffsetTimeOriginal] as? String
     let tiff = properties[kCGImagePropertyTIFFDictionary] as? [CFString: Any]
     photo.camera = tiff?[kCGImagePropertyTIFFModel] as? String
+    photo.sourceProfile = properties[kCGImagePropertyProfileName] as? String ?? "unspecified"
     photo.tones = levels(preview)
     if photo.tones?["nearBlackPct"] == 100 {
         photo.error = "All-black sample. Verify the file and native ImageIO access before judging exposure."
         return photo
     }
     let filename = url.lastPathComponent.components(separatedBy: .controlCharacters).joined(separator: " ")
-    let label = String(format: "%03d", number) + "  " + (photo.sha256?.prefix(12) ?? "")
+    let time = metadata?.date ?? photo.captured ?? "unknown time"
+    let series = metadata?.burst_id.map { " #" + String($0.prefix(5)) } ?? ""
+    let label = String(format: "%03d", number) + " " + String(time.prefix(19)) + series
     try frames.add(preview, label: "\(label)  \(filename)", maxMagnification: 1)
     if quick { return photo }
 
     try addFaceDetails(preview, from: source, maxSize: max(width, height),
-                       label: label, filename: filename, to: details, photo: &photo)
+                       label: label, filename: filename, to: details, photo: &photo, tiled: tiled, directory: faceDirectory, number: number)
     return photo
 }
 
 func addFaceDetails(_ preview: CGImage, from source: CGImageSource, maxSize: Int,
-                    label: String, filename: String, to details: Sheets, photo: inout Photo) throws {
-    let faces: [CGRect]
+                    label: String, filename: String, to details: Sheets, photo: inout Photo, tiled: Bool, directory: URL?, number: Int) throws {
+    var faces: [CGRect]
     do { faces = try faceBoxes(preview) }
     catch {
         photo.warnings.append("Face detection failed: \(error.localizedDescription)")
         return
     }
     photo.faces = faces.map { [$0.minX, $0.minY, $0.width, $0.height] }
-    guard !faces.isEmpty else { return }
+    guard tiled || !faces.isEmpty else { return }
 
     guard let original = orientedImage(source, maxSize: maxSize) else {
         photo.warnings.append(ProofError.details.localizedDescription)
         return
+    }
+    if tiled && maxSize > 1600 {
+        do {
+            faces = try tiledFaces(original, existing: faces)
+            photo.faces = faces.map { [$0.minX, $0.minY, $0.width, $0.height] }
+        } catch {
+            photo.warnings.append("Tile detection incomplete: \(error.localizedDescription)")
+        }
     }
     for (index, face) in faces.enumerated() {
         guard let crop = faceCrop(face, from: original) else {
             photo.warnings.append("Could not crop face \(index + 1)")
             continue
         }
+        if let directory {
+            let name = String(format: "face-%03d-%02d.png", number, index + 1)
+            let url = directory.appendingPathComponent(name)
+            guard let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { throw ProofError.save(name) }
+            CGImageDestinationAddImage(destination, crop, nil)
+            guard CGImageDestinationFinalize(destination) else { throw ProofError.save(name) }
+            photo.faceFiles.append(name)
+        }
         try details.add(crop, label: "\(label)  Face \(index + 1)  \(filename)", maxMagnification: 2)
+    }
+}
+
+// EXIF local times compare only after the operator reconciles camera clocks.
+func captureTime(_ file: String) -> String {
+    guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: file) as CFURL, nil),
+          let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+          let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any],
+          let date = exif[kCGImagePropertyExifDateTimeOriginal] as? String else { return "~" }
+    return date
+}
+
+struct IndexedPhoto: Decodable {
+    let uuid: String
+    let date: String?
+    let burst_id: String?
+    let file: String?
+    let preview: String?
+}
+
+struct ProofInput {
+    let file: String
+    var metadata: IndexedPhoto? = nil
+}
+
+func photoTime(_ value: String?) -> Double {
+    guard let value else { return .infinity }
+    let parser = ISO8601DateFormatter()
+    parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    if let date = parser.date(from: value) { return date.timeIntervalSince1970 }
+    parser.formatOptions = [.withInternetDateTime]
+    return parser.date(from: value)?.timeIntervalSince1970 ?? .infinity
+}
+
+func indexedInputs(_ path: String) throws -> [ProofInput] {
+    let url = URL(fileURLWithPath: path)
+    let rows = try JSONDecoder().decode([IndexedPhoto].self, from: Data(contentsOf: url))
+    var seen = Set<String>()
+    var inputs: [ProofInput] = []
+    for row in rows {
+        guard UUID(uuidString: row.uuid) != nil, seen.insert(row.uuid.lowercased()).inserted else {
+            throw ProofError.save("Invalid or duplicate UUID in index: \(row.uuid)")
+        }
+        guard let name = row.file ?? row.preview else {
+            diagnostic("\(row.uuid): no exported file or preview; omitted")
+            continue
+        }
+        let file = URL(fileURLWithPath: name, relativeTo: url.deletingLastPathComponent()).standardizedFileURL
+        let identity = row.file == nil
+            ? String(file.deletingPathExtension().lastPathComponent.dropFirst("PREVIEW-".count))
+            : file.deletingLastPathComponent().lastPathComponent
+        guard identity.lowercased() == row.uuid.lowercased(),
+              row.file != nil || file.lastPathComponent.hasPrefix("PREVIEW-") else {
+            throw ProofError.save("UUID/path mismatch: \(name)")
+        }
+        inputs.append(ProofInput(file: file.path, metadata: row))
+    }
+    return orderIndexed(inputs)
+}
+
+func orderIndexed(_ inputs: [ProofInput]) -> [ProofInput] {
+    func group(_ input: ProofInput) -> String {
+        if let burst = input.metadata?.burst_id, !burst.isEmpty { return "burst:" + burst }
+        return "photo:" + (input.metadata?.uuid ?? input.file)
+    }
+    let groups = Dictionary(grouping: inputs, by: group)
+    let times = groups.mapValues { $0.map { photoTime($0.metadata?.date) }.min() ?? .infinity }
+    return inputs.sorted { a, b in
+        let ga = group(a), gb = group(b)
+        if times[ga]! != times[gb]! { return times[ga]! < times[gb]! }
+        if ga != gb { return ga < gb }
+        let ta = photoTime(a.metadata?.date), tb = photoTime(b.metadata?.date)
+        if ta != tb { return ta < tb }
+        return (a.metadata?.uuid ?? a.file) < (b.metadata?.uuid ?? b.file)
     }
 }
 
 func run() throws -> Int32 {
     var args = CommandLine.arguments
-    let quick = args.dropFirst().first == "--overview"
-    if quick { args.remove(at: 1) }
-    guard args.count >= 3 else {
-        diagnostic("Usage: swift proof.swift [--overview] NEW_DIR FILE ...")
+    var indexPath: String?
+    if let position = args.firstIndex(of: "--index") {
+        guard position + 1 < args.count else { throw ProofError.save("--index requires a path") }
+        indexPath = args[position + 1]
+        args.removeSubrange(position...position + 1)
+    }
+    let quick = args.contains("--overview")
+    let fullFaces = args.contains("--faces-1to1")
+    let tiled = args.contains("--tiles")
+    if quick && (tiled || fullFaces) { throw ProofError.save("Face options require the detail pass") }
+    let chronological = args.contains("--chronological")
+    args.removeAll { ["--overview", "--faces-1to1", "--tiles", "--chronological"].contains($0) }
+    guard args.count >= (indexPath == nil ? 3 : 2) else {
+        diagnostic("Usage: swift proof.swift [--overview] [--faces-1to1] [--tiles] [--chronological] [--index INDEX.json] NEW_DIR [FILE ...]")
         return 2
     }
+    if indexPath != nil && args.count != 2 { throw ProofError.save("Use --index without FILE arguments") }
+    var inputs = try indexPath.map { try indexedInputs($0) } ?? args.dropFirst(2).map { ProofInput(file: $0) }
+    guard !inputs.isEmpty else { throw ProofError.save("No files to review") }
     let directory = URL(fileURLWithPath: args[1], isDirectory: true)
     guard mkdir(directory.path, 0o700) == 0 else {
         throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
@@ -280,9 +423,17 @@ func run() throws -> Int32 {
                        : Sheets(directory, "frames", rows: 3, cellHeight: 560)
     let details = Sheets(directory, "faces", rows: 2, cellHeight: 710)
     var photos: [Photo] = []
-    for (index, file) in args.dropFirst(2).enumerated() {
+    if chronological && indexPath == nil {
+        let dates = inputs.map { captureTime($0.file) }
+        let order = inputs.indices.sorted { a, b in
+            dates[a] == dates[b] ? a < b : dates[a] < dates[b]
+        }
+        inputs = order.map { inputs[$0] }
+    }
+    for (index, input) in inputs.enumerated() {
+        let file = input.file
         let photo = try autoreleasepool {
-            try writeProof(file, number: index + 1, frames: frames, details: details, quick: quick)
+            try writeProof(file, number: index + 1, frames: frames, details: details, quick: quick, tiled: tiled, faceDirectory: fullFaces ? directory : nil, metadata: input.metadata)
         }
         for message in [photo.error].compactMap({ $0 }) + photo.warnings {
             diagnostic("\(file): \(message)")

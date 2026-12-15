@@ -6,7 +6,7 @@
 
 ## Jak začít
 
-1. Připrav si Codex a český CEWE fotosvět na Macu. Pro skripty potřebuješ Python 3.10 nebo novější, Pillow a NumPy. Pro kontrolu a vyvolání fotografií se používá Swift z Xcode Command Line Tools. Pro výběr z Apple Fotek se hodí nástroj [osxphotos](https://rhettbull.github.io/osxphotos/). Začít můžeš i složkou vlastních fotografií.
+1. Připrav si Codex a český CEWE fotosvět na Macu. Pro skripty potřebuješ Python 3.11 nebo novější, Pillow 10.1+, NumPy a ReportLab. Pro kontrolu a vyvolání fotografií se používá Swift z Xcode Command Line Tools. Pro výběr z Apple Fotek se hodí nástroj [osxphotos](https://rhettbull.github.io/osxphotos/). Začít můžeš i složkou vlastních fotografií.
 2. Rozbal instalační ZIP. Ve Finderu stiskni ⌘⇧G a přejdi do `~/.codex/skills/`. Pokud složka chybí, vytvoř ji. Vlož sem rozbalenou složku `cewe-fotoknihy`. Výsledná cesta má být `~/.codex/skills/cewe-fotoknihy/SKILL.md`. Při aktualizaci si vlastní změny předem zazálohuj mimo složku skills.
 3. Znovu spusť Codex. Otevři samostatnou pracovní složku a zkus třeba toto zadání.
 
@@ -19,6 +19,14 @@ Při rozšíření knihy můžeš zadat třeba toto.
 > Zachovej počet stran a velká panoramata. Vyber pár scén, u kterých mi chybí průběh události. Ukaž mi původní i bohatší sazbu vedle sebe. Ponech jen snímky, které vyprávějí něco dalšího.
 
 [Jak se určuje velikost fotek a rytmus kapitoly](cewe-fotoknihy/references/sazba.md#velikost-podle-významu-a-rytmus-reportáže)
+
+## Co přináší verze 1.2
+
+- [Maketa a kontrola tisku](cewe-fotoknihy/references/automatizace.md#kontrola-plánu-a-maketa) používají stejné výřezy jako zápis do CEWE. V PDF lze zobrazit přesah, přehyb a riziková místa.
+- [Výběr z Fotek](cewe-fotoknihy/references/fotky.md) drží série pohromadě. U skupin se zaznamenává rozhodnutí pro každou důležitou tvář. [Tiskové kopie](cewe-fotoknihy/references/fotografie.md) mají samostatný neutrální převod.
+- [Rušivé detaily a rozšíření pozadí](cewe-fotoknihy/references/retus.md) se řeší podle finálního výřezu. Čištění i volitelný Extend provádí člověk ve Fotkách.
+
+Před novým sestavením staršího plánu doplň záznamy o tvářích a panoramatech podle [příkladu](cewe-fotoknihy/references/automatizace.md). Při opakovaném vyvolání staršího receptu ověř nastavení `softRoll`. Původní soubory ponech stranou.
 
 ## Co si pohlídat
 

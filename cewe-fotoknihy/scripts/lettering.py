@@ -172,7 +172,7 @@ class BodyWords(HTMLParser):
 def visible_words(markup):
     parser = BodyWords()
     parser.feed(markup)
-    return " ".join("".join(parser.words).split())
+    return re.sub(r"[ \t\r\n\f\v]+", " ", "".join(parser.words)).strip(" ")
 
 
 def check_text(area, text_type, words):
@@ -181,7 +181,8 @@ def check_text(area, text_type, words):
         text is not None
         and text.get("areaTextType") == text_type
         and text.find("textFormat") is not None
-        and visible_words(text.text or "") == " ".join(words.split()),
+        and visible_words(text.text or "")
+        == re.sub(r"[ \t\r\n\f\v]+", " ", words).strip(" "),
         "Editable text content changed",
     )
 
