@@ -1,0 +1,4 @@
+interface:
+  display_name: "Fotoknihy v CEWE"
+  short_description: "Výběr a úprava fotek, sazba a kontrola fotoknih v CEWE"
+  default_prompt: "Použij $cewe-fotoknihy k výběru a doladění fotek, návrhu dvojstran a vytvoření editovatelné fotoknihy v CEWE."

@@ -1,0 +1,32 @@
+# Fotoknihy v CEWE pro Codex na Macu
+
+Český skill pomůže vybrat snímky z výletu nebo rodinného alba, připravit tiskové kopie a sestavit editovatelnou fotoknihu. Výchozí návrh vyplňuje stránky fotografiemi až k okrajům. Krátké titulky leží přímo na snímcích.
+
+**[Stáhnout instalační ZIP](https://github.com/Halacek/cewe-fotoknihy/releases/latest/download/cewe-fotoknihy.zip)** · [Všechna vydání](https://github.com/Halacek/cewe-fotoknihy/releases) · [Jak skill pracuje](cewe-fotoknihy/SKILL.md)
+
+## Jak začít
+
+1. Připrav si Codex a český CEWE fotosvět na Macu. Pro skripty potřebuješ Python 3.10 nebo novější, Pillow a NumPy. Pro kontrolu a vyvolání fotografií se používá Swift z Xcode Command Line Tools. Pro výběr z Apple Fotek se hodí nástroj [osxphotos](https://rhettbull.github.io/osxphotos/). Začít můžeš i složkou vlastních fotografií.
+2. Rozbal instalační ZIP. Ve Finderu stiskni ⌘⇧G a přejdi do `~/.codex/skills/`. Pokud složka chybí, vytvoř ji. Vlož sem rozbalenou složku `cewe-fotoknihy`. Výsledná cesta má být `~/.codex/skills/cewe-fotoknihy/SKILL.md`. Při aktualizaci si vlastní změny předem zazálohuj mimo složku skills.
+3. Znovu spusť Codex. Otevři samostatnou pracovní složku a zkus třeba toto zadání.
+
+> Použij $cewe-fotoknihy. Z fotek ve složce Výlet navrhni knihu A4 panorama na 38 stran. Vyber z každé série nejlepší výraz. Ukaž mi obálku, jednu klidnou a jednu akční dvojstranu. Před dokončením mi ukaž místa k retuši. Originály zachovej a nic neobjednávej.
+
+## Co si pohlídat
+
+- **Výběr a ořez.** Skill připraví přehledy a detaily tváří. Výraz a kompozici posuzuje agent vizuálně. Kontrola výřezu vychází z nalezených tváří a ručně označených motivů. U zvířat je třeba označit celou siluetu.
+- **Čištění.** Skript vyhledá podezřelé detaily a vytvoří místní přehled. Může se splést. Agent ukáže vybraná místa, člověk provede úpravu ve Fotkách a agent po potvrzení ověří novou verzi. [Postup retuše](cewe-fotoknihy/references/retus.md)
+- **Sazba.** Přímý zápis do souboru `.mcfx` je připravený pro [tři konkrétní šablony](cewe-fotoknihy/references/automatizace.md) z českého CEWE fotosvět 8.1.3. Panorama na 38 nebo 82 stran podporuje sazbu na spad. A4 na výšku na 26 stran používá okraje. U jiných parametrů pokračuj v editoru.
+- **Před tiskem.** Jde o nezávislý komunitní projekt. Ověř v CEWE správný výrobek, hřbet, texty, výřezy a kvalitu tisku. Ulož kopii a znovu ji otevři. Souborová kontrola sama nepotvrdí vzhled v editoru.
+- **Soukromí.** Šablony jsou prázdné. Projekty, exporty, metadata a přehledy vytvářej mimo tento repozitář. Skripty pracují na Macu, Fotky mohou načíst originály z iCloudu. Při vizuální kontrole může Codex předat snímky modelu podle nastavení služby. Používej jen fotografie, které takto můžeš zpracovat.
+
+## Kontrola instalace
+
+V Terminálu se dá bez přístupu k osobním snímkům vypsat struktura prázdné knihy.
+
+```sh
+SKILL="$HOME/.codex/skills/cewe-fotoknihy"
+python3 -B "$SKILL/scripts/book.py" "$SKILL/assets/Panorama82.mcfx"
+```
+
+Po stažení celého repozitáře spusť z kořenové složky `python3 -B tests/check_book.py`. Test v dočasné složce vytvoří zkušební obrázek, sestaví a znovu přečte všechny tři typy knih a prověří chyby sazby.
